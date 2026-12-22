@@ -14,7 +14,7 @@
    - **Peran Figma di UI Test**: Gunakan Figma sebagai *source of truth* untuk seluruh **UI states, elemen interaktif, dan copy/CTA** (bukan untuk assert piksel/warna di Espresso). Jika user menyediakan link Figma, WAJIB inspeksi isi frame (`get_screenshot` / `get_design_context`), bukan hanya membaca daftar nama node (`get_metadata`).
 2. **Direct Navigation is Allowed (Case-by-Case)** — launching directly into the target screen using Intent parameters or Compose isolated screens is allowed to eliminate flakiness and reduce execution time, but is not mandatory. Choose between direct navigation and full multi-screen flows depending on the test objective (e.g. testing isolated screen states vs. end-to-end user journeys).
 3. **Disable Tracker & Analytics (Mandatory)** — suppress or stub all analytics, tracking, and telemetry SDKs (`Tracker`, `Sentinel`, `FirebaseAnalytics`, `AppsFlyer`) during UI test runs to avoid polluting production/staging analytics data, eliminate network overhead, and prevent crashes from missing dependencies.
-4. **Mock API responses & Remote Config via Hand-Rolled Fakes (Mandatory)** — Never rely on live backend or staging services. SANGAT DISARANKAN menggunakan **Hand-Rolled Fakes (`FakeXxxRepository : IXxxRepository`)** alih-alih dynamic proxy MockK (`mockk-android`) pada runtime Android (ART) untuk mencegah `KotlinReflectionInternalError: Unresolved class: String`. Gunakan Koin module overrides atau Hilt `@UninstallModules`.
+4. **Mock API responses & Remote Config via Hand-Rolled Fakes (Mandatory)** — Never rely on live backend or staging services. SANGAT DISARANKAN menggunakan **Hand-Rolled Fakes (`FakeXxxRepository : IXxxRepository` untuk View-based, `FakeXxxRepository : XxxRepository` untuk Compose)** alih-alih dynamic proxy MockK (`mockk-android`) pada runtime Android (ART) untuk mencegah `KotlinReflectionInternalError: Unresolved class: String`. Gunakan Koin module overrides atau Hilt `@UninstallModules`.
 5. **Keep tests isolated & independent (Zero Residual State)** — execute OS-level state wipes (`adb shell pm clear <pkg>` or Maestro `clearState`) or in-app storage reset (`UITestHelper.resetStorage()`) between test suites.
 6. **Use Arrange, Act, Assert Pattern** — structure tests explicitly: Arrange (setup mocks, remote config, target screen/intent), Act (launch Activity/Composable & perform user actions), Assert (verify UI elements).
 7. **Use compile-time safe accessibility IDs** — avoid raw string literals, localized text, or brittle view index hierarchies. Define nested `object` constants mirroring the agreed naming schema.
@@ -102,7 +102,7 @@ class CouponListComposeUITests : BaseUITest() {
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @BindValue @JvmField
-    val mockCouponRepo: ICouponRepository = mockk(relaxed = true)
+    val mockCouponRepo: CouponRepository = mockk(relaxed = true)
 
     @Before
     fun setUp() {
@@ -544,11 +544,12 @@ Pada unit test lokal (JVM di desktop), MockK bekerja sangat baik. Namun di Andro
 - **Koin 3+ DSL Incompatibility**: Sintaks `single<T>(override = true)` sudah deprecated/dihapus pada Koin 3+. Override modul Koin harus dilakukan secara clean via instance fake tanpa parameter `override = true`.
 
 ### 2. Standar Solusi: Hand-Rolled Fake (Test Double)
-Implementasikan interface repository domain (`IXxxRepository`) menggunakan kelas Fake murni dalam folder `androidTest/.../fake/`:
+Implementasikan interface repository domain (`IXxxRepository` untuk View-based, `XxxRepository` untuk Compose — implementasi produksinya `XxxRepositoryImpl`) menggunakan kelas Fake murni dalam folder `androidTest/.../fake/`:
 
 ```kotlin
 /**
- * Hand-rolled Fake ICouponRepository untuk hermetic UI testing.
+ * Hand-rolled Fake ICouponRepository (View-based) untuk hermetic UI testing.
+ * Di project Compose, implement `CouponRepository` (implementasi produksinya `CouponRepositoryImpl`).
  * Zero reflection overhead, zero Dexmaker dependency, 100% aman di ART.
  */
 class FakeCouponRepository : ICouponRepository {
