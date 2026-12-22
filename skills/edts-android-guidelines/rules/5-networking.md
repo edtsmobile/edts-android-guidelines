@@ -152,11 +152,11 @@ Use EDTSKU's standard resource wrappers for network and cache coordination. Do n
 ### `NetworkBoundGetResource` for GET with local cache
 
 ```kotlin
-class ProductRepository @Inject constructor(
+class ProductRepositoryImpl @Inject constructor(
     private val remoteDataSource: ProductRemoteDataSource,
     private val dao: ProductDao
-) {
-    fun getProducts(): Flow<Result<List<Product>>> =
+) : ProductRepository {
+    override fun getProducts(): Flow<Result<List<Product>>> =
         object : NetworkBoundGetResource<List<Product>, ApiResponse<List<ProductResponse>>>() {
             override fun getCached() = dao.getAll().map { entities ->
                 entities.map { it.toDomain() }
